@@ -22,7 +22,8 @@ const Style = Styled.div`
 `;
 
 function SuperkeyActions(props: SuperKeyActionsProps) {
-  const { superkeys, selected, selectedAction, macros, updateAction, changeAction, keymapDB } = props;
+  const { superkeys, selected, selectedAction, macros, updateAction, changeAction, keymapDB, holdTapSupported, updateHoldTap } =
+    props;
   const rows = [
     {
       id: 0,
@@ -74,6 +75,8 @@ function SuperkeyActions(props: SuperKeyActionsProps) {
                 macros={macros}
                 keymapDB={keymapDB}
                 updateAction={updateAction}
+                holdTapSupported={holdTapSupported}
+                updateHoldTap={updateHoldTap}
               />
             ))
           : ""}

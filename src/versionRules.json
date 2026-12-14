@@ -60,6 +60,13 @@
         "Raise2": "1.6.0",
         "Sonsei": "1.2.0"
       }
+    },
+    "holdtap": {
+      "description": "Hold Tap Action: Adds taps and hold functionality to autoshift and fast superkeys allows access to hold functionality of tap action. Hidden on older firmware",
+      "minFirmware": {
+        "Defy": "2.6.1",
+        "Raise2": "1.6.1"
+      }
     }
   }
 }

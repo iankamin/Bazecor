@@ -81,6 +81,12 @@ describe("hasFirmwareFeature()", () => {
     { feature: "capsword", product: "Sonsei", fw: "1.1.0", expected: false },
     { feature: "capsword", product: "Sonsei", fw: "1.2.0", expected: true },
     { feature: "capsword", product: "Raise", fw: "9.9.9", expected: false },
+    { feature: "holdtap", product: "Defy", fw: "v2.6.0", expected: false },
+    { feature: "holdtap", product: "Defy", fw: "v2.6.1", expected: true },
+    { feature: "holdtap", product: "Raise2", fw: "v1.6.0", expected: false },
+    { feature: "holdtap", product: "Raise2", fw: "v1.6.1", expected: true },
+    { feature: "holdtap", product: "Sonsei", fw: "9.9.9", expected: false },
+    { feature: "holdtap", product: "Raise", fw: "9.9.9", expected: false },
   ] as const)("$feature on $product $fw -> $expected", async ({ feature, product, fw, expected }) => {
     const { hasFirmwareFeature } = await loadWithBazecor("1.11.0");
     expect(hasFirmwareFeature(feature, product, fw)).toBe(expected);

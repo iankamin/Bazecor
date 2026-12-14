@@ -428,6 +428,13 @@ const English = {
         doubleTap: "Tap twice fast and trigger another key.",
         doubleTapAndHoldLabel: "2Tap & hold",
         doubleTapAndHold: "Tap twice fast and hold to see others keyboards crying.",
+        holdTapActionLabel: "Hold Tap Action",
+        holdTapAction:
+          "On: perform Tap & Hold to hold down the tap action. let go before that and you get two taps. Off: you get the Tap action followed by the Hold action.",
+        holdTapActionNeedsFast: "Part of Fast Superkeys: set up just the TAP and HOLD actions to use it. Intended for Home Row Modifiers",
+        holdTapActionNeedsFirmware: "Your keyboard's firmware does not support Hold Tap Action.",
+        holdTapActionNeedsAutoshiftKey:
+          "Only when TAP is a key that Autoshift supports (a letter, number or symbol key), with no modifiers.",
       },
       callout1: "Superkeys allow up to 5 different functions in a single key.",
       callout2:
