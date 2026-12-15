@@ -24,6 +24,9 @@ import ListModifier from "@Renderer/components/molecules/ListModifiers/ListModif
 import Heading from "@Renderer/components/atoms/Heading";
 import { IconClose, IconThunder } from "@Renderer/components/atoms/icons";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@Renderer/components/atoms/Tooltip";
+import { Switch } from "@Renderer/components/atoms/Switch";
+import { i18n } from "@Renderer/i18n";
+import { holdTapAllowed, isFastSuperkey } from "@Renderer/utils/holdTap";
 
 const Style = Styled.div`
 .superkeyAction {
@@ -164,6 +167,35 @@ const Style = Styled.div`
         font-size: 10px;
       }
     }
+    .holdTapBox {
+        align-self: stretch; 
+        margin-top: 8px;
+        padding: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        border-radius: 4px;
+        border: ${({ theme }) => theme.styles.superkeyButton.border}; 
+        &.disabled {
+            opacity: 0.5;
+        }
+        svg {
+            flex-shrink: 0;
+            color: ${({ theme }) => theme.colors.brandPrimary};
+        }
+    }
+    .holdTapTitle {
+        color: ${({ theme }) => theme.styles.superkeyAction.titleColor};
+        font-weight: 700;
+        font-size: 11px;
+        line-height: 13px;
+        letter-spacing: 0.04em;
+    }
+    /* Hold Tap Action on: the 2Tap tiles cannot be set */
+    &.lockedTile {
+        opacity: 0.5;
+    }
 }
 .superkeyButton {
     width: 124px;
@@ -204,6 +236,10 @@ const Style = Styled.div`
         }
     }
 }
+.superkeyButton.locked {
+    opacity: 0.5;
+    pointer-events: none;
+}
 .active {
     .superkeyButton {
         background: ${({ theme }) => theme.styles.superkeyButton.backgroundColorActive};
@@ -230,10 +266,21 @@ function SuperkeyPicker(props: SuperkeyPickerProps) {
     keymapDB,
     updateAction,
     variant = "regular",
+    holdTapSupported = false,
+    updateHoldTap,
   } = props;
   const [controlDeleteButton, setControlDeleteButton] = React.useState(false);
   const [keyContent, setKeyContent] = useState<string | JSX.Element>("Loading...");
-  const action = superkeys[selected] === undefined ? 0 : superkeys[selected].actions[index];
+
+  // Tap & hold tile shows the Tap key; Tap & hold and both 2Tap tiles are locked so the superkey stays a Fast Superkey. 
+  const currentSuperkey = superkeys[selected];
+  const isFast = currentSuperkey !== undefined && isFastSuperkey(currentSuperkey.actions);
+  const allowed = currentSuperkey !== undefined && holdTapAllowed(currentSuperkey.actions);
+  const holdTapActive =
+    variant === "regular" && updateHoldTap !== undefined && holdTapSupported && allowed && Boolean(currentSuperkey.holdTap);
+  const lockedByHoldTap = holdTapActive && [2, 3, 4].includes(index);
+  const shownIndex = holdTapActive && index === 2 ? 0 : index;
+  const action = currentSuperkey === undefined ? 0 : currentSuperkey.actions[shownIndex];
 
   React.useEffect(() => {
     if (superkeys[selected] === undefined) {
@@ -242,15 +289,15 @@ function SuperkeyPicker(props: SuperkeyPickerProps) {
       return;
     }
     let aux;
-    if (superkeys[selected].actions[index] === 1) {
+    if (superkeys[selected].actions[shownIndex] === 1) {
       aux = keymapDB.parse(0);
     } else {
-      aux = keymapDB.parse(superkeys[selected].actions[index]);
+      aux = keymapDB.parse(superkeys[selected].actions[shownIndex]);
     }
     // An action with no key is drawn as an empty key, as on the keyboard.
     aux = boardKeyLabel(aux);
     // setKeyContent(aux.label);
-    if (superkeys[selected].actions[index]) {
+    if (superkeys[selected].actions[shownIndex]) {
       setControlDeleteButton(true);
     } else {
       setControlDeleteButton(false);
@@ -262,7 +309,7 @@ function SuperkeyPicker(props: SuperkeyPickerProps) {
     }
 
     if (aux.extraLabel === "MACRO") {
-      const macroID = superkeys[selected].actions[index] - 53852;
+      const macroID = superkeys[selected].actions[shownIndex] - 53852;
       // console.log("checking macroID", macroID);
       if (macros.length > macroID && macros[macroID]?.name?.substring(0, 5) !== "") {
         setKeyContent((aux.label = macros[macroID]?.name?.substring(0, 5).toLowerCase()));
@@ -290,12 +337,28 @@ function SuperkeyPicker(props: SuperkeyPickerProps) {
         aux.extraLabel !== undefined && !(aux.extraLabel as string).includes("+") ? `${aux.extraLabel} ${aux.label}` : aux.label,
       );
     }
-  }, [index, keymapDB, macros, selected, superkeys, action]);
+  }, [shownIndex, keymapDB, macros, selected, superkeys, action]);
 
   if (superkeys === null) return null;
+
+  // Hold Tap Action switch: only in the Tap & hold tile. Usable on a Fast Superkey whose TAP Autoshift supports,
+  // with firmware support; and always once it is on, so it can be turned off again
+  const showHoldTap = index === 2 && variant === "regular" && updateHoldTap !== undefined && currentSuperkey !== undefined;
+  const holdTapUsable = showHoldTap && holdTapSupported && (allowed || Boolean(currentSuperkey.holdTap));
+  // The title goes on two lines, the last word on the second: "Hold Tap" / "Action"
+  const holdTapTitleWords = i18n.editor.superkeys.actions.holdTapActionLabel.split(" ");
+  const holdTapTitleLastWord = holdTapTitleWords.pop();
+  const holdTapTitleFirstLine = holdTapTitleWords.join(" ");
+  let holdTapTooltip = i18n.editor.superkeys.actions.holdTapAction;
+  if (!holdTapSupported) holdTapTooltip = i18n.editor.superkeys.actions.holdTapActionNeedsFirmware;
+  else if (!isFast) holdTapTooltip = i18n.editor.superkeys.actions.holdTapActionNeedsFast;
+  else if (!allowed) holdTapTooltip = i18n.editor.superkeys.actions.holdTapActionNeedsAutoshiftKey;
+
   return (
     <Style>
-      <div className={`superkeyAction ${elementActive ? "active" : ""} ${[0,1].includes(index) && variant === "regular" ? "highlight" : ""} ${variant === "subtle" ? "!py-2" : ""}`}>
+      <div
+        className={`superkeyAction ${elementActive ? "active" : ""} ${[0, 1].includes(index) && variant === "regular" ? "highlight" : ""} ${variant === "subtle" ? "!py-2" : ""} ${lockedByHoldTap && index !== 2 ? "lockedTile" : ""}`}
+      >
         {[0,1].includes(index) && variant === "regular" && (
           <TooltipProvider delayDuration={50}>
             <Tooltip>
@@ -317,7 +380,7 @@ function SuperkeyPicker(props: SuperkeyPickerProps) {
           </Heading>
         </div>
         <div className="superkeyButtonWrapper">
-          {controlDeleteButton && variant === "regular" && (
+          {controlDeleteButton && variant === "regular" && !lockedByHoldTap && (
             // TODO: Div with click should not exist, use Button instead!!
             <div className="superkeyDeleteButton" aria-hidden="true" onClick={() => updateAction(index, 0)}>
               <IconClose />
@@ -325,14 +388,42 @@ function SuperkeyPicker(props: SuperkeyPickerProps) {
           )}
           {/* TODO: Div with click should not exist, use Button instead!! */}
           <div
-            className={`superkeyButton ${variant === "subtle" ? "!mt-0 pointer-events-none" : ""}`}
+            className={`superkeyButton ${variant === "subtle" ? "!mt-0 pointer-events-none" : ""} ${lockedByHoldTap ? "locked" : ""}`}
             aria-hidden="true"
-            onClick={() => onClick(index)}
+            onClick={() => {
+              if (!lockedByHoldTap) onClick(index);
+            }}
           >
             <div className="superkeyButtonInner">{keyContent}</div>
-            {superkeys[selected] !== undefined ? <ListModifier keyCode={superkeys[selected].actions[index]} /> : ""}
+            {superkeys[selected] !== undefined ? <ListModifier keyCode={superkeys[selected].actions[shownIndex]} /> : ""}
           </div>
         </div>
+        {showHoldTap && (
+          <TooltipProvider delayDuration={50}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className={`holdTapBox ${holdTapUsable ? "" : "disabled"}`}>
+                  <span className="holdTapTitle">
+                    {holdTapTitleFirstLine}
+                    <br />
+                    {holdTapTitleLastWord}
+                  </span>
+                  <Switch
+                    size="sm"
+                    checked={Boolean(currentSuperkey.holdTap)}
+                    disabled={!holdTapUsable}
+                    onCheckedChange={(checked: boolean) => updateHoldTap(checked)}
+                    aria-label={i18n.editor.superkeys.actions.holdTapActionLabel}
+                  />
+                  <IconThunder size="sm" />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs" side="bottom" size="sm">
+                {holdTapTooltip}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        )}
       </div>
     </Style>
   );

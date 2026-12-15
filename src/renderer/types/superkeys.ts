@@ -22,6 +22,7 @@ export interface SuperkeysType {
   name: string;
   id: number;
   superkey?: string;
+  holdTap?: boolean;
 }
 
 export interface SuperKeyActionsProps {
@@ -34,6 +35,8 @@ export interface SuperKeyActionsProps {
   updateAction: (actionNumber: number, newAction: unknown) => void;
   changeAction: (id: number) => void;
   keymapDB: KeymapDB;
+  holdTapSupported: boolean;
+  updateHoldTap: (value: boolean) => void;
 }
 
 export interface SuperkeyPickerProps {
@@ -49,4 +52,7 @@ export interface SuperkeyPickerProps {
   description: string;
   elementActive: boolean;
   variant?: "subtle" | "regular";
+  // Hold Tap Action switch, drawn in the Tap & hold tile (index 2) when updateHoldTap is given
+  holdTapSupported?: boolean;
+  updateHoldTap?: (value: boolean) => void;
 }

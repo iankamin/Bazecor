@@ -51,11 +51,20 @@ import { useDevice } from "@Renderer/DeviceContext";
 import { i18n } from "@Renderer/i18n";
 import Store from "@Renderer/utils/Store";
 import getLanguage from "@Renderer/utils/language";
+import { holdTapAllowed } from "@Renderer/utils/holdTap";
 import Keymap, { KeymapDB } from "../../api/keymap";
 import Backup from "../../api/backup";
 import { parseMacrosRaw, parseSuperkeysRaw, serializeKeymap, serializeSuperkeys } from "../../api/parsers";
 
 const store = Store.getStore();
+
+// Hold Tap Action only applies to a Fast Superkey that is also supported by Autoshift: 
+const dropHoldTapIfNotAllowed = (superkey: SuperkeysType) => {
+  if (superkey?.holdTap && !holdTapAllowed(superkey.actions)) {
+    // eslint-disable-next-line no-param-reassign
+    superkey.holdTap = false;
+  }
+};
 
 const Styles = Styled.div`
 &.superkeys {
@@ -120,13 +129,16 @@ function SuperkeysEditor(props: SuperkeysEditorProps) {
   };
   const [state, setState] = useState(initialState);
   const [showLimitModal, setShowLimitModal] = useState(false);
+  const [holdTapSupported, setHoldTapSupported] = useState(false);
   const { state: deviceState } = useDevice();
 
   const onKeyChange = (keyCode: number) => {
     const { superkeys, selectedSuper, selectedAction } = state;
     const { startContext } = props;
+    if (superkeys[selectedSuper]?.holdTap && [2, 3, 4].includes(selectedAction)) return;
     const newData = superkeys;
     newData[selectedSuper].actions[selectedAction] = keyCode;
+    dropHoldTapIfNotAllowed(newData[selectedSuper]);
     log.info("keyCode: ", keyCode);
     state.superkeys = newData;
     state.modified = true;
@@ -203,6 +215,26 @@ function SuperkeysEditor(props: SuperkeysEditorProps) {
       const parsedMacros = parseMacrosRaw(macrosRaw, state.storedMacros);
       const supersRaw = await currentDevice.command("superkeys.map");
       const parsedSuper = parseSuperkeysRaw(supersRaw, state.storedSuper);
+      // supported firmware check for holdtap funcitonality
+      let holdTapFlags: number[] = [];
+      if (store.get("capabilities.holdtap")) {
+        const holdTapRaw = (await currentDevice.command("superkeys.holdtap")) as string;
+        log.info("[HoldTap] superkeys.holdtap ->", JSON.stringify(holdTapRaw));
+        if (!holdTapRaw || holdTapRaw.trim().length === 0) {
+          log.warn("[HoldTap] empty reply: this firmware does not support superkeys.holdtap");
+        } else {
+          holdTapFlags = holdTapRaw
+            .split(/\s+/)
+            .filter(v => v.length > 0)
+            .map(Number);
+        }
+      }
+      const holdTapAvailable = holdTapFlags.length > 0;
+      setHoldTapSupported(holdTapAvailable);
+      parsedSuper.forEach((superkey, i) => {
+        // eslint-disable-next-line no-param-reassign
+        superkey.holdTap = holdTapAvailable && holdTapFlags[i] === 1;
+      });
       state.modified = false;
       state.macros = parsedMacros;
       state.superkeys = parsedSuper;
@@ -261,8 +293,21 @@ function SuperkeysEditor(props: SuperkeysEditorProps) {
     // log.info("launched update action using data:", newAction);
     const newData = superkeys;
     newData[selectedSuper].actions[actionNumber] = newAction;
+    dropHoldTapIfNotAllowed(newData[selectedSuper]);
     state.superkeys = newData;
     state.selectedAction = actionNumber;
+    state.modified = true;
+    setState({ ...state });
+    startContext();
+  };
+
+  const updateHoldTap = (value: boolean) => {
+    const { startContext } = props;
+    const { superkeys, selectedSuper, selectedAction } = state;
+    superkeys[selectedSuper].holdTap = value;
+    state.superkeys = superkeys;
+    // Turning it on locks Tap & hold and the 2Tap slots
+    if (value && [2, 3, 4].includes(selectedAction)) state.selectedAction = 0;
     state.modified = true;
     setState({ ...state });
     startContext();
@@ -293,6 +338,9 @@ function SuperkeysEditor(props: SuperkeysEditorProps) {
       // Send superkeys map first (Superkeys Editor requirement)
       const sendSK = serializeSuperkeys(superkeys);
       await currentDevice.command("superkeys.map", sendSK);
+      if (holdTapSupported && superkeys.length > 0) {
+        await currentDevice.command("superkeys.holdtap", superkeys.map(superkey => (superkey.holdTap ? "1" : "0")).join(" "));
+      }
       // Then match LayoutEditor.onApply keymap save path (force send without cache)
       if (keymap && keymap.custom) {
         await currentDevice?.noCacheCommand("keymap.custom", serializeKeymap(keymap.custom));
@@ -586,6 +634,8 @@ function SuperkeysEditor(props: SuperkeysEditorProps) {
           updateAction={updateAction}
           changeAction={changeAction}
           keymapDB={keymapDB}
+          holdTapSupported={holdTapSupported}
+          updateHoldTap={updateHoldTap}
         />
       </div>
 
